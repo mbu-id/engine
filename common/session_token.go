@@ -28,6 +28,7 @@ type SessionClaims struct {
 	BranchRegionID string   `json:"branch_region_id"`
 	DepartmentID   string   `json:"department_id"`
 	RoleID         string   `json:"role_id"`
+	RoleName       string   `json:"role_name,omitempty"`
 	Permissions    []string `json:"permission"`
 	Type           string   `json:"type"`
 	jwt.RegisteredClaims

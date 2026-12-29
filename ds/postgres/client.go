@@ -31,7 +31,7 @@ func NewClient(cfg *Config, l *zap.Logger) (*Client, error) {
 		zap.String("database", cfg.Database),
 	)
 
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(cfg.Datasource)))
+	sqldb := sql.OpenDB(Wrap(pgdriver.NewConnector(pgdriver.WithDSN(cfg.Datasource))))
 
 	if err := sqldb.Ping(); err != nil {
 		l.Error("PG/CONN FAILED", zap.Error(err))
