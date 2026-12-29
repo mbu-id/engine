@@ -81,9 +81,12 @@ err := rabbitmq.Publish(ctx, "orders.created", OrderCreated{ID: "123", Amount: 5
 Use `Subscribe` to listen for messages. The library uses reflection to match the handler argument type.
 
 #### Handler Signature
-The handler function must accept two arguments:
-1. **Payload**: A struct (pass by value) matching the JSON message.
-2. **Delivery**: `amqp.Delivery` for accessing raw message details (headers, etc).
+The handler function accepts these arguments:
+1. **Context** (optional): `context.Context` with the request ID and the actor. Take it whenever the handler writes data.
+2. **Payload**: A struct (pass by value) matching the JSON message.
+3. **Delivery**: `amqp.Delivery` for accessing raw message details (headers, etc).
+
+In that context the actor is the consumer: type `system`, named after its queue, with the user who caused the message in `OriginID` and `OriginName`. A handler without the context argument has no actor.
 
 It usually returns an `error`. If it returns an error, the message is `Nack`-ed (requeued or sent to DLX). If `nil`, it is `Ack`-ed.
 
@@ -95,7 +98,7 @@ type OrderCreated struct {
 }
 
 // Define handler
-func handleOrderCreated(payload OrderCreated, d amqp.Delivery) error {
+func handleOrderCreated(ctx context.Context, payload OrderCreated, d amqp.Delivery) error {
     fmt.Printf("Received order: %s amount: %f\n", payload.ID, payload.Amount)
     return nil // Success
 }

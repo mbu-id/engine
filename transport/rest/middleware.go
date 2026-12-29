@@ -25,6 +25,16 @@ func RequestIDMiddleware() func(http.Handler) http.Handler {
 	}
 }
 
+// sourceMiddleware records the route, with its placeholders rather than their
+// values, as the source of the actions performed by the request.
+func sourceMiddleware(source string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(common.WithSource(r.Context(), source)))
+		})
+	}
+}
+
 func LoggingMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

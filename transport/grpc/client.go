@@ -10,7 +10,6 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -118,8 +117,7 @@ func NewZapClientLogger(log *zap.Logger) grpc.UnaryClientInterceptor {
 			reqPayload, _ = json.Marshal(pb)
 		}
 
-		md := metadata.Pairs(string(common.ContextRequestIDKey), reqID)
-		ctx = metadata.NewOutgoingContext(ctx, md)
+		ctx = outgoingContext(ctx)
 
 		start := time.Now()
 		err := invoker(ctx, method, req, reply, cc, opts...)

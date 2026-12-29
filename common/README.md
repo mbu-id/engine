@@ -47,6 +47,20 @@ if err == nil {
 }
 ```
 
+### Actor
+
+`Actor` is who performs an action. `ActorFromContext(ctx)` returns the explicit actor, or else the user in `SessionClaims`. It returns `false` when neither is known.
+
+```go
+// Job, command or script
+ctx = common.WithActor(ctx, common.SystemActor("nightly-stock-sync"))
+
+// Another system, authenticated by API key
+ctx = common.WithActor(ctx, common.IntegrationActor("partner-name"))
+```
+
+REST requests need nothing extra: the user comes from the token and the source is the route. gRPC calls forward the actor. RabbitMQ consumers act as `system`, with the user who caused the message kept in `OriginID` and `OriginName`.
+
 ### Random Generation
 
 #### `RandomCode`

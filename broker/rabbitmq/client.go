@@ -195,6 +195,9 @@ func (c *Client) Publish(ctx context.Context, topic string, data any) error {
 	if requestID != "" {
 		headers[string(common.ContextRequestIDKey)] = requestID
 	}
+	if actor, ok := common.ActorFromContext(ctx); ok {
+		headers[actorHeader] = common.EncodeActor(actor)
+	}
 
 	err = c.channel.PublishWithContext(ctx,
 		c.exchange,
@@ -225,7 +228,14 @@ func (c *Client) Publish(ctx context.Context, topic string, data any) error {
 	return nil
 }
 
-// Subscribe declares queue/bindings and starts a consumer with a fixed handler signature
+// Subscribe declares queue/bindings and starts a consumer. The handler is one of
+//
+//	func(ctx context.Context, payload T, d amqp.Delivery) error
+//	func(payload T, d amqp.Delivery) error
+//
+// Use the first form for handlers that write data: its ctx carries the request
+// ID and the consumer as actor (see common.ConsumerActor). The second form has
+// no actor, so its writes are recorded without one.
 func (c *Client) Subscribe(queue string, routingKey string, handler any) error {
 	c.mu.Lock()
 	c.subscribers = append(c.subscribers, subscriberMeta{Queue: queue, RoutingKey: routingKey, Handler: handler})
@@ -329,19 +339,29 @@ func (c *Client) runSubscriber(queue string, routingKey string, handler any) {
 				)
 
 				// Deserialize message payload into expected type
-				target := reflect.New(reflect.TypeOf(handler).In(0)).Interface()
+				fn := reflect.ValueOf(handler)
+				withContext := takesContext(fn.Type())
+				payloadIndex := 0
+				if withContext {
+					payloadIndex = 1
+				}
+				target := reflect.New(fn.Type().In(payloadIndex)).Interface()
 				if err := json.Unmarshal(d.Body, target); err != nil {
 					log.Error("RMQ/SUB: json unmarshal failed", zap.Error(err))
 					d.Nack(false, false) // reject without requeue
 					continue
 				}
 
-				// Call user handler func(msg any, delivery amqp.Delivery)
+				// Call user handler func([ctx,] msg any, delivery amqp.Delivery)
 				// using reflection to invoke
-				results := reflect.ValueOf(handler).Call([]reflect.Value{
+				args := []reflect.Value{
 					reflect.ValueOf(target).Elem(), // pass the struct, not pointer
 					reflect.ValueOf(d),
-				})
+				}
+				if withContext {
+					args = append([]reflect.Value{reflect.ValueOf(deliveryContext(queue, d))}, args...)
+				}
+				results := fn.Call(args)
 
 				duration := time.Since(start)
 				log = log.With(zap.Duration("duration", duration))

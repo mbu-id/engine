@@ -105,6 +105,7 @@ func NewZapServerLogger(log *zap.Logger) grpc.UnaryServerInterceptor {
 
 		// ctx = context.WithC
 		ctx = context.WithValue(ctx, common.ContextRequestIDKey, reqID)
+		ctx = incomingActor(ctx, info.FullMethod)
 
 		resp, err = handler(ctx, req)
 
