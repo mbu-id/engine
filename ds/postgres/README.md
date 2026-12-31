@@ -570,6 +570,30 @@ Sort syntax:
 - Use `__` to access JSON fields
 - Use `:` to access relation fields
 
+## Recording Who Made a Change
+
+`NewClient` opens connections through `Wrap`, which installs the actor of each statement's context as session settings before the statement runs. An audit trigger reads them, for example with `nullif(current_setting('activity.actor_id', true), '')`.
+
+| Setting | Constant | Value |
+|---|---|---|
+| `activity.actor_type` | `SettingActorType` | `user`, `integration` or `system` |
+| `activity.actor_id` | `SettingActorID` | user ID, or the name of the integration or job |
+| `activity.actor_name` | `SettingActorName` | name at the time of the change |
+| `activity.actor_role` | `SettingActorRole` | role name, or the role ID when the token has no name; empty for `integration` and `system` |
+| `activity.source` | `SettingSource` | route, gRPC method, job or `consumer:<queue>` |
+| `activity.request_id` | `SettingRequestID` | request ID, also without an actor |
+| `activity.origin_id`, `activity.origin_name` | `SettingOriginID`, `SettingOriginName` | the user behind a consumer's change |
+
+Rules:
+
+- A context without an actor clears the settings: all are empty, except possibly the request ID. The previous user of the connection is never kept.
+- Inside a transaction, a context without an actor uses the actor of the transaction: the one it began with, or else the first one it saw.
+- Pass the request's context to every query. `context.Background()` outside a transaction has no actor.
+- Settings live in the database session, so do not connect through a pooler in transaction or statement mode.
+- `sql.Conn.Raw` now returns the wrapper instead of `*pgdriver.Conn`, so `pgdriver.CopyFrom` and `CopyTo` do not work on these connections.
+
+The tests need a disposable PostgreSQL: `ENGINE_TEST_POSTGRES_DSN=postgres://... go test -race ./ds/postgres`. Without it they are skipped.
+
 ## Query Logging
 
 The library includes automatic query logging via `ZapQueryHook`:

@@ -161,6 +161,7 @@ func (s *RestServer) handle(method, path string, handler HandlerFunc, mws []func
 
 	var wrapped http.Handler = h
 	wrapped = chainMiddleware(wrapped, mws)
+	wrapped = sourceMiddleware(method + " " + path)(wrapped)
 
 	route := s.Router.Handle(path, wrapped).Methods(method)
 	if len(name) > 0 {
